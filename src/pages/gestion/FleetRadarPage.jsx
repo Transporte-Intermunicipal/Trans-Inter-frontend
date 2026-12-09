@@ -77,6 +77,14 @@ export function FleetRadarPage() {
   const inRouteCount = trips.filter((t) => t.estado === 'en_curso').length;
   const scheduledCount = trips.filter((t) => t.estado === 'programado').length;
   const activeBusCount = buses.filter((b) => b.estado === 'activo').length;
+  const operatingBusCount = useMemo(() => {
+    const uniqueBuses = new Set();
+    for (const trip of trips) {
+      if (trip.bus?.id) uniqueBuses.add(trip.bus.id);
+      else if (trip.bus?.placa) uniqueBuses.add(trip.bus.placa);
+    }
+    return uniqueBuses.size;
+  }, [trips]);
 
   const fallbackOrigin = selectedTrip?.ruta?.origen?.ciudad || terminals[0]?.ciudad || 'Bogotá';
   const fallbackDest = selectedTrip?.ruta?.destino?.ciudad || terminals[1]?.ciudad || 'Medellín';
@@ -112,10 +120,10 @@ export function FleetRadarPage() {
           </article>
           <article className="rounded-2xl border border-sand-200 bg-white p-4 shadow-xs">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Buses activos
+              {isAdmin ? 'Buses activos' : 'Buses en operación'}
             </p>
             <p className="mt-1 font-serif text-2xl font-semibold text-slate-900">
-              {loading ? '—' : isAdmin ? activeBusCount : 'N/A (Operador)'}
+              {loading ? '—' : isAdmin ? activeBusCount : operatingBusCount}
             </p>
           </article>
           <article className="rounded-2xl border border-sand-200 bg-white p-4 shadow-xs">
