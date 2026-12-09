@@ -13,7 +13,8 @@ function getInitials(nombre) {
     .join('');
 }
 
-export function AppShell({ sectionTitle = 'Mi cuenta', children }) {
+export function AppShell({ sectionTitle, title, subtitle, children }) {
+  const displayTitle = sectionTitle ?? title ?? 'Mi cuenta';
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -24,11 +25,18 @@ export function AppShell({ sectionTitle = 'Mi cuenta', children }) {
 
   const navItems = [
     ...(isStaff
-      ? [{ to: '/panel', label: 'Panel operativo', end: true }]
+      ? [
+          { to: '/panel', label: 'Centro de operaciones', end: true },
+          { to: '/panel/radar', label: 'Radar de flota', end: true },
+        ]
       : []),
     ...(isAdmin
-      ? [{ to: '/panel/admin', label: 'Administración', end: false }]
+      ? [
+          { to: '/panel/admin', label: 'Administración', end: true },
+          { to: '/panel/flota', label: 'Flota y rutas', end: true },
+        ]
       : []),
+    { to: '/viajes', label: 'Explorar viajes', end: false },
     { to: '/cuenta', label: 'Mi cuenta', end: true },
     { to: '/cuenta/cambiar-password', label: 'Cambiar contraseña', end: true },
   ];
@@ -141,7 +149,7 @@ export function AppShell({ sectionTitle = 'Mi cuenta', children }) {
             </button>
             <span>Espacio de {isStaff ? 'operaciones' : 'viajero'}</span>
             <span aria-hidden="true">/</span>
-            <strong className="font-semibold text-[#172e2a]">{sectionTitle}</strong>
+            <strong className="font-semibold text-[#172e2a]">{displayTitle}</strong>
           </div>
 
           <div className="flex items-center gap-3">
@@ -158,6 +166,7 @@ export function AppShell({ sectionTitle = 'Mi cuenta', children }) {
         </header>
 
         <main id="main-content" tabIndex={-1} className="via-page-enter">
+          {subtitle ? <p className="mb-5 text-sm text-[#72817a]">{subtitle}</p> : null}
           {children}
         </main>
       </div>
