@@ -36,11 +36,29 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  html {
+    scrollbar-gutter: stable;
+    --via-scroll-thumb: #6b8579;
+    --via-scroll-track: #e8ece3;
+    scrollbar-color: var(--via-scroll-thumb) var(--via-scroll-track);
+  }
+
   body {
     margin: 0;
     min-height: 100svh;
     background-color: var(--color-via-bg);
     color: var(--color-via-ink);
+    accent-color: #143c35;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   button:not(:disabled),
@@ -86,9 +104,19 @@
 }
 
 .via-input[aria-invalid="true"],
-.via-input:user-invalid {
+.via-input:is(:user-invalid, .user-invalid-fallback) {
   border-color: #c24b41;
   background-color: #fdf6f5;
+}
+
+.via-input-compact:is(:user-invalid, .user-invalid-fallback) {
+  border-color: #c24b41;
+  background-color: #fdf6f5;
+}
+
+.via-input:user-valid,
+.via-input-compact:user-valid {
+  border-color: #426b3a;
 }
 
 @keyframes via-enter {
@@ -142,6 +170,11 @@
   .via-hero-coach {
     offset-distance: 62%;
   }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }
 
 @keyframes via-atlas-ring {
@@ -168,14 +201,175 @@
 .g30-bus-marker {
   display: grid;
   place-items: center;
-  border: 2px solid #f4e3a3;
-  background: #153e36;
-  color: #f6e0a2;
-  border-radius: 9px;
-  width: 30px;
-  height: 30px;
-  font-size: 16px;
-  box-shadow: 0 0 16px rgba(239, 182, 102, 0.65);
+  border: 2px solid #f7b928;
+  background: #0c2623;
+  border-radius: 11px;
+  width: 44px;
+  height: 34px;
+  padding: 2px;
+  box-shadow:
+    0 4px 14px rgba(12, 38, 35, 0.48),
+    0 0 14px rgba(247, 185, 40, 0.52);
+}
+
+@property --via-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --via-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.via-table-scroll {
+  overflow-x: auto;
+  --via-fade-size: 2rem;
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to right, black, transparent) 0 0 / var(--via-fade-start) 100% no-repeat no-clip,
+    linear-gradient(to right, transparent, black) 100% 0 / var(--via-fade-end) 100% no-repeat no-clip;
+  animation: via-reveal-fade-start linear both, via-hide-fade-end linear both;
+  animation-timeline: scroll(self inline);
+  animation-range: 0 var(--via-fade-size), calc(100% - var(--via-fade-size)) 100%;
+}
+
+@keyframes via-reveal-fade-start {
+  to {
+    --via-fade-start: var(--via-fade-size);
+  }
+}
+
+@keyframes via-hide-fade-end {
+  from {
+    --via-fade-end: var(--via-fade-size);
+  }
+}
+
+.via-deferred-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 460px;
+}
+
+.via-deferred-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 128px;
+}
+
+@supports not (scrollbar-color: auto) {
+  html {
+    scrollbar-width: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--via-scroll-thumb);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--via-scroll-track);
+  }
+}
+
+dialog {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog {
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog[open]:where(:not([data-closing])) {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog[open]:where(:not([data-closing])) {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open]:where(:not([data-closing])) {
+    transform: translateY(0) scale(1);
+  }
+  @starting-style {
+    dialog[open]:where(:not([data-closing])) {
+      transform: translateY(8px) scale(0.96);
+    }
+  }
+}
+
+dialog::backdrop {
+  background-color: rgba(17, 46, 41, 0);
+  backdrop-filter: blur(0px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog[open]:where(:not([data-closing]))::backdrop {
+  background-color: rgba(17, 46, 41, 0.56);
+  backdrop-filter: blur(3px);
+}
+
+@starting-style {
+  dialog[open]:where(:not([data-closing]))::backdrop {
+    background-color: rgba(17, 46, 41, 0);
+    backdrop-filter: blur(0px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog,
+  dialog::backdrop {
+    transition-duration: 0.1s;
+  }
+}
+
+@media print {
+  body:has(#via-print-pass[open]) #root > *:not(#via-print-pass),
+  body:has(#via-print-pass[open]) .no-print {
+    display: none !important;
+  }
+  #via-print-pass[open] {
+    position: static !important;
+    margin: 0 auto !important;
+    border: 1px solid #dce3d9 !important;
+    box-shadow: none !important;
+  }
+}
+
+.via-studio-controls {
+  display: flex;
+  flex-wrap: wrap;
+  flex-wrap: balance;
+  align-items: stretch;
+  inline-size: 100%;
+  gap: 0.375rem;
+}
+
+.via-studio-controls > button {
+  flex: 1 1 auto;
+  text-align: center;
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

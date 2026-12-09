@@ -386,13 +386,22 @@ export function RegisterPage() {
         </button>
       </form>
 
-      <div className="border-t border-[#e3e7df] pt-4">
+      <div className="grid gap-2 border-t border-[#e3e7df] pt-4">
         <Link
           to="/login"
           className="inline-flex min-h-[48px] w-full items-center justify-center rounded-[10px] border border-[#dce3d9] bg-white px-5 py-3 text-xs font-bold text-[#172e2a] transition hover:bg-[#edf2e7]"
         >
           Ya tengo una cuenta · Iniciar sesión
         </Link>
+        <p className="text-center text-xs text-[#72817a]">
+          ¿Ya te registraste y necesitas activar tu cuenta?{' '}
+          <Link
+            to="/verificar-correo"
+            className="font-semibold text-[#143c35] underline underline-offset-4 hover:text-[#245d4f]"
+          >
+            Reenviar verificación
+          </Link>
+        </p>
       </div>
     </AuthSplitLayout>
   );

@@ -1,21 +1,27 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   listPublicDestinations,
   listPublicOrigins,
   listPublicRoutes,
   listPublicTerminals,
   searchPublicTrips,
+  searchPublicTripsAllDates,
 } from '../../api/viajes';
 import { HeroRoadSvg } from '../../components/common/HeroRoadSvg';
 import { PublicNavbar } from '../../components/layout/PublicNavbar';
 import { AtlasNetworkCard } from '../../components/viajes/AtlasNetworkCard';
 import { BusStudio3D } from '../../components/viajes/BusStudio3D';
-import { formatDurationMinutes, formatTimeBogota, toBogotaDayISO } from '../../utils/fechasBogota';
+import {
+  formatDateTimeBogota,
+  formatDurationMinutes,
+  toBogotaDayISO,
+} from '../../utils/fechasBogota';
 import { formatCop } from '../../utils/formatoCop';
 
 export function HomePage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [todayIso] = useState(() => toBogotaDayISO(new Date()));
 
   const [origins, setOrigins] = useState([]);
@@ -31,7 +37,13 @@ export function HomePage() {
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [searchingTrips, setSearchingTrips] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [searchMode, setSearchMode] = useState('date');
   const [errorMsg, setErrorMsg] = useState('');
+  const tripAbortRef = useRef(null);
+
+  useEffect(() => {
+    return () => tripAbortRef.current?.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -62,6 +74,15 @@ export function HomePage() {
 
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (!location.hash) return;
+    const targetId = location.hash.replace(/^#/, '');
+    const el = document.getElementById(targetId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [location.hash]);
 
   useEffect(() => {
     if (!origenId) {
@@ -129,29 +150,68 @@ export function HomePage() {
       setErrorMsg('Selecciona origen, destino y fecha para consultar salidas.');
       return;
     }
+    tripAbortRef.current?.abort();
+    const controller = new AbortController();
+    tripAbortRef.current = controller;
+
+    setSearchMode('date');
     setSearchingTrips(true);
     setHasSearched(true);
     try {
-      const res = await searchPublicTrips({
-        origen_id: Number(origenId),
-        destino_id: Number(destinoId),
-        fecha,
-        tamano: 20,
-      });
+      const res = await searchPublicTrips(
+        {
+          origen_id: Number(origenId),
+          destino_id: Number(destinoId),
+          fecha,
+          tamano: 20,
+        },
+        controller.signal
+      );
+      if (controller.signal.aborted) return;
       setTrips(res?.items || []);
     } catch (err) {
-      setTrips([]);
-      setErrorMsg(err?.message || 'No pudimos consultar las salidas para esa fecha.');
+      if (!controller.signal.aborted && err?.name !== 'AbortError') {
+        setTrips([]);
+        setErrorMsg(err?.message || 'No pudimos consultar las salidas para esa fecha.');
+      }
     } finally {
-      setSearchingTrips(false);
+      if (!controller.signal.aborted) setSearchingTrips(false);
     }
   }
 
-  function selectRouteForSearch(ruta) {
+  async function selectRouteForSearch(ruta) {
     setSelectedRouteId(ruta.id);
     setOrigenId(String(ruta.origen.id));
     setDestinoId(String(ruta.destino.id));
     setErrorMsg('');
+
+    tripAbortRef.current?.abort();
+    const controller = new AbortController();
+    tripAbortRef.current = controller;
+
+    setSearchMode('route');
+    setSearchingTrips(true);
+    setHasSearched(true);
+    try {
+      const res = await searchPublicTripsAllDates(
+        {
+          origen_id: Number(ruta.origen.id),
+          destino_id: Number(ruta.destino.id),
+          startDate: todayIso,
+          days: 15,
+        },
+        controller.signal
+      );
+      if (controller.signal.aborted) return;
+      setTrips(res?.items || []);
+    } catch (err) {
+      if (!controller.signal.aborted && err?.name !== 'AbortError') {
+        setTrips([]);
+        setErrorMsg(err?.message || 'No pudimos consultar las salidas de esta ruta.');
+      }
+    } finally {
+      if (!controller.signal.aborted) setSearchingTrips(false);
+    }
   }
 
   const atlasOrigin =
@@ -193,6 +253,7 @@ export function HomePage() {
                   Buscar salidas reales
                 </a>
                 <Link
+                  viewTransition
                   to="/viajes"
                   className="rounded-xl border border-white/25 bg-white/5 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
                 >
@@ -227,7 +288,10 @@ export function HomePage() {
         </section>
 
         {/* BUSCADOR DE RUTAS Y VIAJES REALES */}
-        <section id="via-routes" className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <section
+          id="via-routes"
+          className="via-deferred-section mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8"
+        >
           <div className="rounded-3xl border border-sand-200 bg-white p-6 shadow-sm sm:p-8">
             <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
               <div>
@@ -325,7 +389,11 @@ export function HomePage() {
                   <button
                     type="button"
                     onClick={() =>
-                      navigate(`/viajes?origen_id=${origenId}&destino_id=${destinoId}&fecha=${fecha}`)
+                      navigate(
+                        `/viajes?origen_id=${origenId}&destino_id=${destinoId}${
+                          searchMode === 'route' ? '&todos=1' : `&fecha=${fecha}`
+                        }`
+                      )
                     }
                     className="shrink-0 rounded-xl border border-sand-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-sand-100"
                   >
@@ -343,67 +411,84 @@ export function HomePage() {
 
             {/* RESULTADOS REALES DE VIAJES */}
             <div className="mt-6" aria-live="polite">
-              {hasSearched && !searchingTrips && trips.length === 0 && !errorMsg && (
-                <div className="rounded-2xl border border-dashed border-sand-300 bg-sand-50/60 p-6 text-center text-sm text-slate-600">
-                  No hay salidas publicadas para la combinación y fecha consultadas en este momento.
+              {searchingTrips && (
+                <div className="rounded-2xl border border-sand-200 bg-sand-50/60 p-6 text-center text-sm text-slate-600">
+                  Consultando salidas disponibles…
                 </div>
               )}
 
-              {trips.length > 0 && (
-                <div className="grid gap-4 md:grid-cols-2">
-                  {trips.map((viaje) => (
-                    <article
-                      key={viaje.id}
-                      className="flex flex-col justify-between gap-4 rounded-2xl border border-sand-200 bg-white p-5 shadow-xs transition hover:border-emerald-600"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
-                            {viaje.bus_modelo} · {viaje.capacidad} sillas
-                          </p>
-                          <h3 className="mt-1 font-serif text-xl font-semibold text-slate-900">
-                            {viaje.origen.ciudad} → {viaje.destino.ciudad}
-                          </h3>
-                          <p className="mt-0.5 text-xs text-slate-500">
-                            {viaje.origen.nombre} hasta {viaje.destino.nombre}
-                          </p>
-                        </div>
-                        <span className="rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-bold text-emerald-900">
-                          {formatCop(viaje.precio)}
-                        </span>
-                      </div>
+              {hasSearched && !searchingTrips && trips.length === 0 && !errorMsg && (
+                <div className="rounded-2xl border border-dashed border-sand-300 bg-sand-50/60 p-6 text-center text-sm text-slate-600">
+                  {searchMode === 'route'
+                    ? 'No hay salidas disponibles en los próximos días para la ruta seleccionada.'
+                    : 'No hay salidas publicadas para la combinación y fecha consultadas en este momento.'}
+                </div>
+              )}
 
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-sand-100 pt-3 text-xs text-slate-600">
-                        <span>
-                          Salida:{' '}
-                          <strong className="text-slate-900">
-                            {formatTimeBogota(viaje.salida_programada)}
-                          </strong>{' '}
-                          · Llegada:{' '}
-                          <strong className="text-slate-900">
-                            {formatTimeBogota(viaje.llegada_estimada)}
-                          </strong>
-                        </span>
-                        <div className="flex items-center gap-3">
-                          <span
-                            className={
-                              viaje.agotado
-                                ? 'font-semibold text-rose-700'
-                                : 'font-semibold text-emerald-800'
-                            }
-                          >
-                            {viaje.agotado ? 'Agotado' : `${viaje.sillas_libres} libres`}
+              {!searchingTrips && trips.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                    <span>
+                      {searchMode === 'route'
+                        ? `Mostrando todas las salidas disponibles de esta ruta (${trips.length}) sin restricción de fecha`
+                        : `Salidas encontradas para ${fecha} (${trips.length})`}
+                    </span>
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {trips.map((viaje) => (
+                      <article
+                        key={viaje.id}
+                        className="flex flex-col justify-between gap-4 rounded-2xl border border-sand-200 bg-white p-5 shadow-xs transition hover:border-emerald-600"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
+                              {viaje.bus_modelo} · {viaje.capacidad} sillas
+                            </p>
+                            <h3 className="mt-1 font-serif text-xl font-semibold text-slate-900">
+                              {viaje.origen.ciudad} → {viaje.destino.ciudad}
+                            </h3>
+                            <p className="mt-0.5 text-xs text-slate-500">
+                              {viaje.origen.nombre} hasta {viaje.destino.nombre}
+                            </p>
+                          </div>
+                          <span className="rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-bold text-emerald-900">
+                            {formatCop(viaje.precio)}
                           </span>
-                          <Link
-                            to={`/viajes/${viaje.id}`}
-                            className="rounded-lg bg-emerald-800 px-3 py-1.5 font-semibold text-white hover:bg-emerald-900"
-                          >
-                            Ver sillas
-                          </Link>
                         </div>
-                      </div>
-                    </article>
-                  ))}
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-sand-100 pt-3 text-xs text-slate-600">
+                          <span>
+                            Salida:{' '}
+                            <strong className="text-slate-900">
+                              {formatDateTimeBogota(viaje.salida_programada)}
+                            </strong>{' '}
+                            · Llegada:{' '}
+                            <strong className="text-slate-900">
+                              {formatDateTimeBogota(viaje.llegada_estimada)}
+                            </strong>
+                          </span>
+                          <div className="flex items-center gap-3">
+                            <span
+                              className={
+                                viaje.agotado
+                                  ? 'font-semibold text-rose-700'
+                                  : 'font-semibold text-emerald-800'
+                              }
+                            >
+                              {viaje.agotado ? 'Agotado' : `${viaje.sillas_libres} libres`}
+                            </span>
+                            <Link
+                              to={`/viajes/${viaje.id}`}
+                              className="rounded-lg bg-emerald-800 px-3 py-1.5 font-semibold text-white hover:bg-emerald-900"
+                            >
+                              Ver sillas
+                            </Link>
+                          </div>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -464,7 +549,10 @@ export function HomePage() {
         </section>
 
         {/* ATLAS TERRITORIAL 3D + MAPLIBRE / OPENFREEMAP / OSRM */}
-        <section id="via-atlas" className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+        <section
+          id="via-atlas"
+          className="via-deferred-section mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8"
+        >
           <AtlasNetworkCard
             origen={atlasOrigin}
             destino={atlasDestination}
@@ -477,7 +565,7 @@ export function HomePage() {
         {/* SECCIÓN HISTORIA / CARRETERA ANIMADA EN CURVA */}
         <section
           id="via-story"
-          className="relative overflow-hidden bg-emerald-950 px-4 py-16 text-white sm:px-6 lg:px-8"
+          className="via-deferred-section relative overflow-hidden bg-emerald-950 px-4 py-16 text-white sm:px-6 lg:px-8"
         >
           <div className="mx-auto grid max-w-7xl items-center gap-10 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-5">

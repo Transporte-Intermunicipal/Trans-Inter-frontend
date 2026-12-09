@@ -1,22 +1,18 @@
+import logoImg from '../../assets/img/logo.png';
+
 export function BrandLogo({ dark = true, subtitle = 'MOVILIDAD INTELIGENTE' }) {
   return (
     <div className="flex items-center gap-3 select-none">
-      <span
-        className="grid h-10 w-10 shrink-0 -rotate-6 place-items-center rounded-xl bg-[#b8df79] text-[#12332d] shadow-sm"
+      <img
+        src={logoImg}
+        alt=""
+        width="44"
+        height="44"
+        decoding="async"
+        fetchPriority="high"
         aria-hidden="true"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          className="h-6 w-6"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M4 5l8 15L20 5M6 10h8" />
-        </svg>
-      </span>
+        className="h-11 w-11 shrink-0 rounded-xl object-cover ring-1 ring-white/15 shadow-sm"
+      />
       <div className="leading-none">
         <span
           className={`block text-[26px] font-black tracking-[-1.4px] ${

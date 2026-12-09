@@ -260,6 +260,44 @@ export function buildCoachMesh({
         box(-4.52, 1.11 + i * 0.046, side * 1.014, 0.56, 0.018, 0.02, '#71918b');
       }
 
+      if (z > 0) {
+        face(
+          [
+            [4.17, 1.08, side * 1.02],
+            [4.89, 1.08, side * 1.02],
+            [4.89, 1.94, side * 1.02],
+            [4.17, 1.94, side * 1.02],
+          ],
+          '#070b0d',
+          false,
+          'matte'
+        );
+        face(
+          [
+            [4.17, 1.94, side * 1.02],
+            [4.89, 1.94, side * 1.02],
+            [4.89, 2.84, side * 0.996],
+            [4.17, 2.84, side * 0.996],
+          ],
+          '#070b0d',
+          false,
+          'matte'
+        );
+        for (const stepY of [1.13, 1.38]) {
+          face(
+            [
+              [4.22, stepY, side * 1.022],
+              [4.84, stepY, side * 1.022],
+              [4.84, stepY + 0.055, side * 1.022],
+              [4.22, stepY + 0.055, side * 1.022],
+            ],
+            '#1d272b',
+            false,
+            'matte'
+          );
+        }
+      }
+
       const before = faces.length;
       box(4.53, 1.06, side, 0.78, 1.81, 0.055, '#172b32');
       box(4.53, 1.1, side * 1.021, 0.69, 0.88, 0.045, c);

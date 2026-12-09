@@ -235,17 +235,15 @@ export function BusStudio3D({
         return [x * a - z * b, -(y * c - depth * s), depth * c + y * s];
       };
 
-      const raw = faces.flatMap((f) => f.p.map(R));
-      const xmin = Math.min(...raw.map((p) => p[0]));
-      const xmax = Math.max(...raw.map((p) => p[0]));
-      const ymin = Math.min(...raw.map((p) => p[1]));
-      const ymax = Math.max(...raw.map((p) => p[1]));
+      const meshLength = stateRef.current.interior
+        ? Math.max(10, Math.ceil(Math.max(8, stateRef.current.capacidad) / 4) * 1.1 + 2.6)
+        : 10.6;
       const scale =
-        Math.min(w * 0.89 / Math.max(0.01, xmax - xmin), h * 0.86 / Math.max(0.01, ymax - ymin)) *
-        zoom;
+        Math.min((w * 0.84) / (meshLength + 0.8), (h * 0.78) / 4.8) * zoom;
+      const [cx, cy] = R([0, 1.82, 0]);
       const P = (v) => {
         const [rx, ry, rz] = R(v);
-        return [w * 0.5 + (rx - (xmin + xmax) / 2) * scale, h * 0.49 + (ry - (ymin + ymax) / 2) * scale, rz];
+        return [w * 0.5 + (rx - cx) * scale, h * 0.49 + (ry - cy) * scale, rz];
       };
 
       ctx.save();
@@ -439,7 +437,7 @@ export function BusStudio3D({
       ) {
         const rect = canvas.getBoundingClientRect();
         const pt = [e.clientX - rect.left, e.clientY - rect.top];
-        const hit = [...pick].reverse().find((q) => containsPoint(pt, q.p));
+        const hit = pick.findLast((q) => containsPoint(pt, q.p));
         if (hit?.seatId != null) {
           const seat = stateRef.current.seats.find((s) => s.id === hit.seatId);
           if (seat && isSeatFreeState(seat.estado)) {
@@ -713,7 +711,7 @@ export function BusStudio3D({
           } ${compact ? 'h-[220px] sm:h-[260px]' : 'h-[250px] sm:h-[320px] lg:h-[360px]'}`}
         />
 
-        <div className="flex flex-wrap justify-center gap-1.5">
+        <div className="via-studio-controls">
           <button type="button" className={toolBtn(false)} aria-label="Girar a la izquierda" onClick={() => ctlRef.current?.rotate(-0.35)}>
             ↶
           </button>
@@ -745,7 +743,7 @@ export function BusStudio3D({
           </button>
         </div>
 
-        <div className="flex flex-wrap justify-center gap-1.5" aria-label="Cámaras y efectos">
+        <div className="via-studio-controls" aria-label="Cámaras y efectos">
           <button type="button" className={presetBtn(false)} onClick={() => ctlRef.current?.preset(Math.PI / 2, 0.2)}>
             Frontal
           </button>

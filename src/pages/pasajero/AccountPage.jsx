@@ -1,23 +1,25 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { FormAlert } from '../../components/common/FormAlert';
 import { AppShell } from '../../components/layout/AppShell';
 import { useAuth } from '../../hooks/useAuth';
 import { ROLE_LABELS } from '../../utils/authValidation';
 
 export function AccountPage() {
-  const { user, fetchMe, loading } = useAuth();
-  const [refreshMsg, setRefreshMsg] = useState('');
-  const [refreshError, setRefreshError] = useState('');
+  const navigate = useNavigate();
+  const { user, logoutAll, loading } = useAuth();
+  const [actionError, setActionError] = useState('');
+  const [revokingAll, setRevokingAll] = useState(false);
 
-  const handleRefreshProfile = async () => {
-    setRefreshMsg('');
-    setRefreshError('');
+  const handleLogoutAll = async () => {
+    setActionError('');
+    setRevokingAll(true);
     try {
-      await fetchMe();
-      setRefreshMsg('Perfil sincronizado con GET /api/v1/auth/me.');
+      await logoutAll();
+      navigate('/login', { replace: true });
     } catch (err) {
-      setRefreshError(err?.detail || 'No se pudo consultar el perfil.');
+      setActionError(err?.detail || 'No fue posible cerrar las demás sesiones.');
+      setRevokingAll(false);
     }
   };
 
@@ -32,19 +34,11 @@ export function AccountPage() {
             Hola, {user?.nombre}
           </h1>
           <p className="mt-1.5 text-sm text-[#72817a]">
-            Información verificada desde <code className="rounded bg-[#edf2e7] px-1.5 py-0.5 text-xs">/api/v1/auth/me</code>.
+            Consulta tu perfil y administra la seguridad de tu cuenta en VÍA.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            onClick={handleRefreshProfile}
-            disabled={loading}
-            className="inline-flex min-h-[44px] items-center rounded-[10px] border border-[#dce3d9] bg-white px-4 py-2 text-xs font-bold text-[#172e2a] transition hover:bg-[#edf2e7] disabled:opacity-60"
-          >
-            {loading ? 'Consultando /me…' : 'Actualizar desde /me'}
-          </button>
           <Link
             to="/cuenta/cambiar-password"
             className="inline-flex min-h-[44px] items-center rounded-[10px] bg-[#143c35] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#245d4f]"
@@ -55,11 +49,15 @@ export function AccountPage() {
       </div>
 
       <div className="grid gap-4">
-        {refreshMsg ? <FormAlert variant="success">{refreshMsg}</FormAlert> : null}
-        {refreshError ? <FormAlert variant="error">{refreshError}</FormAlert> : null}
+        {actionError ? <FormAlert variant="error">{actionError}</FormAlert> : null}
 
         <section className="rounded-[18px] border border-[#e3e7df] bg-white p-6">
-          <h2 className="text-lg font-bold text-[#172e2a]">Datos de cuenta</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-lg font-bold text-[#172e2a]">Datos de cuenta</h2>
+            <p className="text-xs text-[#72817a]">
+              Por integridad de tus compras y tiquetes, estos datos registrados son de solo lectura.
+            </p>
+          </div>
           <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="rounded-xl border border-[#edf0e9] bg-[#fafbf8] p-4">
               <dt className="text-[11px] font-bold tracking-wide text-[#72817a] uppercase">Nombre</dt>
@@ -98,6 +96,25 @@ export function AccountPage() {
               </dd>
             </div>
           </dl>
+        </section>
+
+        <section className="rounded-[18px] border border-[#e3e7df] bg-white p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-bold text-[#172e2a]">Seguridad y sesiones</h2>
+              <p className="mt-1 text-xs text-[#72817a]">
+                Cierra tu sesión actual y finaliza tus sesiones activas en otros dispositivos.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogoutAll}
+              disabled={loading || revokingAll}
+              className="inline-flex min-h-[44px] items-center rounded-[10px] border border-[#f2c8c5] bg-[#fff5f5] px-4 py-2 text-xs font-bold text-[#a64740] transition hover:bg-[#fce7e6] disabled:opacity-60"
+            >
+              {revokingAll ? 'Cerrando sesiones…' : 'Cerrar todas las sesiones'}
+            </button>
+          </div>
         </section>
       </div>
     </AppShell>

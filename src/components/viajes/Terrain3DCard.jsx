@@ -4,6 +4,8 @@ import {
   buildRoutePoints,
   interpolateGeoPoints,
   loadColombiaGeoJson,
+  normalizeCityKey,
+  resolveCityCoords,
 } from '../../utils/colombiaGeo';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -94,8 +96,9 @@ export function Terrain3DCard({
     let currentQuality = true;
     let yaw = -0.22;
     let tilt = 0.72;
-    let zoom = 1;
-    const center = [-74.7, 5.6];
+    let zoom = 1.6;
+    let routeCenter = [-74.7, 5.6];
+    let routeZoom = 1.6;
     let isOrbit = false;
     let isFollow = false;
     let isFlat = false;
@@ -150,12 +153,12 @@ export function Terrain3DCard({
     };
 
     const routePoint = (f) => {
-      if (!samples.length) return center;
+      if (!samples.length) return routeCenter;
       const k = clamp(f, 0, 1) * (samples.length - 1);
       const i = Math.floor(k);
       const a = samples[i];
       const b = samples[Math.min(i + 1, samples.length - 1)];
-      return a && b ? [mix(a[0], b[0], k - i), mix(a[1], b[1], k - i)] : center;
+      return a && b ? [mix(a[0], b[0], k - i), mix(a[1], b[1], k - i)] : routeCenter;
     };
 
     const draw = () => {
@@ -178,13 +181,14 @@ export function Terrain3DCard({
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      const target = isFollow && pointsRef.current.length ? routePoint(fractionRef.current) : center;
+      const target =
+        isFollow && pointsRef.current.length ? routePoint(fractionRef.current) : routeCenter;
       const ca = Math.cos(yaw);
       const sa = Math.sin(yaw);
       const pitch = isFlat ? 1.53 : tilt;
       const cp = Math.cos(pitch);
       const sp = Math.sin(pitch);
-      const scale = Math.min(w / 16, h / 13.6) * zoom * (isFollow ? 1.55 : 1);
+      const scale = Math.min(w / 16, h / 13.6) * zoom * (isFollow ? 1.35 : 1);
 
       const project = (p) => {
         const x = p[0] - target[0];
@@ -299,9 +303,24 @@ export function Terrain3DCard({
         ctx.restore();
       }
 
-      for (const [name, p] of ATLAS_PRIMARY_CITIES) {
+      const cityPins = [...ATLAS_PRIMARY_CITIES];
+      const seenKeys = new Set(cityPins.map(([name]) => normalizeCityKey(name)));
+      for (const label of [origen, destino]) {
+        const key = normalizeCityKey(label);
+        const coords = resolveCityCoords(label);
+        if (key && coords && !seenKeys.has(key)) {
+          seenKeys.add(key);
+          cityPins.push([label, coords]);
+        }
+      }
+
+      const originNorm = normalizeCityKey(origen);
+      const destNorm = normalizeCityKey(destino);
+
+      for (const [name, p] of cityPins) {
         const v = surface(p);
-        const on = name === origen || name === destino;
+        const key = normalizeCityKey(name);
+        const on = key === originNorm || key === destNorm;
         const offset = name === 'Cúcuta' ? -24 : 0;
         ctx.strokeStyle = on ? '#eaffca' : '#79b8af';
         ctx.lineWidth = 1;
@@ -406,7 +425,7 @@ export function Terrain3DCard({
     const onWheel = (e) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
-      zoom = clamp(zoom - e.deltaY * 0.001, 0.65, 2.8);
+      zoom = clamp(zoom - e.deltaY * 0.001, 0.75, 4.2);
       dirty = true;
       schedule();
     };
@@ -417,8 +436,8 @@ export function Terrain3DCard({
       if (e.key === 'ArrowRight') yaw += 0.12;
       if (e.key === 'ArrowUp') tilt = clamp(tilt + 0.1, 0.35, 1.48);
       if (e.key === 'ArrowDown') tilt = clamp(tilt - 0.1, 0.35, 1.48);
-      if (e.key === '+') zoom = clamp(zoom + 0.1, 0.65, 2.8);
-      if (e.key === '-') zoom = clamp(zoom - 0.1, 0.65, 2.8);
+      if (e.key === '+') zoom = clamp(zoom + 0.15, 0.75, 4.2);
+      if (e.key === '-') zoom = clamp(zoom - 0.15, 0.75, 4.2);
       dirty = true;
       schedule();
     };
@@ -443,6 +462,31 @@ export function Terrain3DCard({
     ctlRef.current = {
       syncPoints(pts) {
         samples = pts.length > 1 ? Array.from({ length: 151 }, (_, i) => interpolateGeoPoints(pts, i / 150)) : [];
+        if (pts.length > 1) {
+          let minLon = Infinity;
+          let maxLon = -Infinity;
+          let minLat = Infinity;
+          let maxLat = -Infinity;
+          for (const [lon, lat] of pts) {
+            if (lon < minLon) minLon = lon;
+            if (lon > maxLon) maxLon = lon;
+            if (lat < minLat) minLat = lat;
+            if (lat > maxLat) maxLat = lat;
+          }
+          routeCenter = [(minLon + maxLon) / 2, (minLat + maxLat) / 2];
+          const span = Math.max(maxLon - minLon, (maxLat - minLat) * 1.25, 0.9);
+          routeZoom = clamp(10.5 / (span + 1.4), 1.35, 3.6);
+          zoom = routeZoom;
+        } else {
+          routeCenter = [-74.7, 5.6];
+          routeZoom = 1.25;
+          zoom = routeZoom;
+        }
+        dirty = true;
+        schedule();
+      },
+      zoomBy(delta) {
+        zoom = clamp(zoom + delta, 0.75, 4.2);
         dirty = true;
         schedule();
       },
@@ -478,7 +522,7 @@ export function Terrain3DCard({
       reset() {
         yaw = -0.22;
         tilt = 0.72;
-        zoom = 1;
+        zoom = routeZoom;
         isFollow = false;
         isFlat = false;
         isOrbit = false;
@@ -560,6 +604,12 @@ export function Terrain3DCard({
           </button>
           <button type="button" className={btnCls(quality)} aria-pressed={quality} onClick={() => ctlRef.current?.toggleQuality()}>
             {quality ? 'Ultra' : 'Ligero'}
+          </button>
+          <button type="button" className={btnCls(false)} aria-label="Acercar relieve" onClick={() => ctlRef.current?.zoomBy(0.35)}>
+            +
+          </button>
+          <button type="button" className={btnCls(false)} aria-label="Alejar relieve" onClick={() => ctlRef.current?.zoomBy(-0.35)}>
+            −
           </button>
           <button type="button" className={btnCls(false)} aria-label="Restablecer cámara" onClick={() => ctlRef.current?.reset()}>
             ↺
