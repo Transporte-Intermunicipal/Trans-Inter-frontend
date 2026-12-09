@@ -15,6 +15,83 @@ const AWS_TERRARIUM_TILES = [
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function svgNode(tag, attrs = {}) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    el.setAttribute(k, String(v));
+  }
+  return el;
+}
+
+function createCoachMarkerElement() {
+  const el = document.createElement('div');
+  el.className = 'g30-bus-marker';
+  el.setAttribute('aria-label', 'Autobús simulado');
+
+  const svg = svgNode('svg', {
+    viewBox: '0 0 64 46',
+    width: '38',
+    height: '28',
+    'aria-hidden': 'true',
+  });
+
+  // Carrocería principal esmeralda
+  svg.append(
+    svgNode('path', {
+      d: 'M4 22 C4 14 7 11 16 9 L36 6 C46 5 52 7 55 13 L58 26 C58 31 55 34 49 35 L35 37 L6 31 C4 30 4 27 4 22 Z',
+      fill: '#10443b',
+      stroke: '#061b18',
+      'stroke-width': '1.6',
+    }),
+    // Ventanas laterales oscuras
+    svgNode('path', {
+      d: 'M6 17 L32 11 L35 20 L6 23 Z',
+      fill: '#1b353c',
+    }),
+    // Parabrisas panorámico con brillo
+    svgNode('path', {
+      d: 'M38 9 L51 10 C53 12 55 18 55 24 L39 25 Z',
+      fill: '#89b7bf',
+    }),
+    svgNode('path', {
+      d: 'M46 10 L51 10 L54 22 L50 22 Z',
+      fill: '#d9eff2',
+      opacity: '0.65',
+    }),
+    // Franja dorada/ámbar lateral y arco frontal
+    svgNode('path', {
+      d: 'M8 24 C18 20 27 16 32 12 L37 23 L38 11 C40 12 41 18 41 26 L56 26 L55 29 L38 28 L29 22 C22 22 14 23 8 24 Z',
+      fill: '#f7b928',
+    }),
+    svgNode('path', {
+      d: 'M10 27 L25 32 L30 33 L16 27 Z',
+      fill: '#f2991d',
+    }),
+    // Espejos ámbar
+    svgNode('path', {
+      d: 'M36 13 C39 12 42 13 42 18 L40 19 C39 16 38 15 36 15 Z',
+      fill: '#f7b928',
+    }),
+    svgNode('path', {
+      d: 'M53 13 C57 12 59 14 59 19 L57 19 C57 16 56 15 53 15 Z',
+      fill: '#f7b928',
+    }),
+    // Faros LED ámbar/blanco
+    svgNode('path', { d: 'M40 28 L46 30 L45 32 L39 30 Z', fill: '#ffe57f' }),
+    svgNode('path', { d: 'M52 29 L56 27 L56 30 L52 31 Z', fill: '#ffe57f' }),
+    // Ruedas trasera y delantera
+    svgNode('ellipse', { cx: '14', cy: '32', rx: '4.2', ry: '5.2', fill: '#0c1619', stroke: '#193531', 'stroke-width': '1' }),
+    svgNode('ellipse', { cx: '14', cy: '32', rx: '1.9', ry: '2.6', fill: '#6c8489' }),
+    svgNode('ellipse', { cx: '31', cy: '35', rx: '4.8', ry: '5.8', fill: '#0c1619', stroke: '#193531', 'stroke-width': '1.1' }),
+    svgNode('ellipse', { cx: '31', cy: '35', rx: '2.2', ry: '2.9', fill: '#7f989d' })
+  );
+
+  el.appendChild(svg);
+  return el;
+}
+
 export function AtlasEarthPanel({
   origen,
   destino,
@@ -26,11 +103,11 @@ export function AtlasEarthPanel({
   const ctlRef = useRef(null);
 
   const [follow, setFollow] = useState(false);
-  const [terrain, setTerrain] = useState(true);
+  const [terrain, setTerrain] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [localFrac, setLocalFrac] = useState(0);
   const [localModeActive, setLocalModeActive] = useState(false);
-  const [status, setStatus] = useState('Cargando OpenFreeMap + elevaciones DEM…');
+  const [status, setStatus] = useState('Cargando mapa vial OpenFreeMap…');
   const [busyRoads, setBusyRoads] = useState(false);
 
   const onRoadLoadedRef = useRef(onRoadLoaded);
@@ -47,8 +124,8 @@ export function AtlasEarthPanel({
         ? externalPoints
         : buildRoutePoints(origen, destino) || [];
     pointsRef.current = resolved;
-    ctlRef.current?.syncData(resolved, Number.isFinite(externalFraction) ? externalFraction : 0);
-  }, [origen, destino, externalPoints, externalFraction]);
+    ctlRef.current?.syncRoute(resolved);
+  }, [origen, destino, externalPoints]);
 
   useEffect(() => {
     if (!localModeActive && Number.isFinite(externalFraction)) {
@@ -71,7 +148,7 @@ export function AtlasEarthPanel({
     let loaded = false;
     let usingLocal = false;
     let isFollow = false;
-    let isTerrain = true;
+    let isTerrain = false;
     let isPlay = false;
     let baseErrors = 0;
     let reported = false;
@@ -140,10 +217,10 @@ export function AtlasEarthPanel({
         container: host,
         style: OPENFREEMAP_STYLE,
         center: [-74.7, 5.6],
-        zoom: 5.4,
-        pitch: 55,
-        bearing: -18,
-        maxPitch: 80,
+        zoom: 5.6,
+        pitch: 0,
+        bearing: 0,
+        maxPitch: 75,
         attributionControl: true,
       });
 
@@ -155,11 +232,11 @@ export function AtlasEarthPanel({
         const bounds = new maplibregl.LngLatBounds();
         pts.forEach((p) => bounds.extend(p));
         map.fitBounds(bounds, {
-          padding: 65,
-          pitch: 55,
-          bearing: -14,
-          maxZoom: 11,
-          duration: reduced() ? 0 : 1300,
+          padding: 68,
+          pitch: isTerrain ? 45 : 0,
+          bearing: isTerrain ? -14 : 0,
+          maxZoom: 12,
+          duration: reduced() ? 0 : 900,
         });
       };
 
@@ -182,10 +259,7 @@ export function AtlasEarthPanel({
         const q = pts.length > 1 ? interpolateGeoPoints(pts, fractionRef.current) : null;
         if (q) {
           if (!marker) {
-            const el = document.createElement('div');
-            el.className = 'g30-bus-marker';
-            el.textContent = '▰';
-            el.setAttribute('aria-label', 'Autobús simulado');
+            const el = createCoachMarkerElement();
             marker = new maplibregl.Marker({ element: el }).setLngLat(q).addTo(map);
           } else {
             marker.setLngLat(q);
@@ -256,11 +330,15 @@ export function AtlasEarthPanel({
         setStatus(
           usingLocal
             ? 'Mapa local Natural Earth · límites simplificados · no GPS'
-            : 'OpenFreeMap + AWS Terrain DEM · simulación orientativa (no GPS)'
+            : 'OpenFreeMap · ruta por carretera · simulación orientativa (no GPS)'
         );
         renderLine();
         renderBus();
         fitRoute();
+
+        if (pointsRef.current.length <= 2 && origen && destino) {
+          ctlRef.current?.fetchRoads?.();
+        }
       });
 
       map.on('error', (e) => {
@@ -307,6 +385,12 @@ export function AtlasEarthPanel({
       ro.observe(host);
 
       ctlRef.current = {
+        syncRoute(pts) {
+          pointsRef.current = pts;
+          renderLine();
+          renderBus();
+          fitRoute();
+        },
         syncData(pts, frac) {
           pointsRef.current = pts;
           fractionRef.current = frac;

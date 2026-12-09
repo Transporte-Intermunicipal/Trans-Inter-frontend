@@ -47,7 +47,7 @@ export function StudioXRPanel({ busVariant = 1 }) {
         cv.tabIndex = 0;
         cv.className = 'block h-full w-full touch-none outline-none';
         cv.setAttribute('aria-label', 'Escena 3D interactiva del autobús Studio XR');
-        container.innerHTML = '';
+        container.replaceChildren();
         container.appendChild(cv);
 
         const scene = new THREE.Scene();
@@ -392,9 +392,15 @@ export function StudioXRPanel({ busVariant = 1 }) {
         cv.addEventListener('pointercancel', onPointerEnd);
         cv.addEventListener('lostpointercapture', onPointerEnd);
 
+        let isInView = true;
+        let isContentSkipped = false;
+
         const loop = (now) => {
-          if (disposed) return;
-          const dt = Math.min(0.05, (now - state.last) / 1000);
+          if (disposed || !isInView || isContentSkipped || document.hidden) {
+            state.frame = 0;
+            return;
+          }
+          const dt = Math.min(0.05, Math.max(0, (now - state.last) / 1000));
           state.last = now;
           if (!reduced.matches) state.time += dt;
 
@@ -437,10 +443,59 @@ export function StudioXRPanel({ busVariant = 1 }) {
           }
 
           renderer.render(scene, cam);
-          state.frame = requestAnimationFrame(loop);
+          if (!disposed && isInView && !isContentSkipped && !document.hidden) {
+            state.frame = requestAnimationFrame(loop);
+          } else {
+            state.frame = 0;
+          }
         };
 
-        state.frame = requestAnimationFrame(loop);
+        const syncRenderLoop = () => {
+          if (disposed) return;
+          const active = isInView && !isContentSkipped && !document.hidden;
+          if (!active) {
+            if (state.frame) {
+              cancelAnimationFrame(state.frame);
+              state.frame = 0;
+            }
+            return;
+          }
+          state.last = performance.now();
+          resize();
+          if (!state.frame) {
+            state.frame = requestAnimationFrame(loop);
+          }
+        };
+
+        const deferredAncestor = container.closest('.via-deferred-section');
+        const onCvChange = (event) => {
+          if (event.target === container || event.target === deferredAncestor || event.target?.contains?.(container)) {
+            isContentSkipped = Boolean(event.skipped);
+            syncRenderLoop();
+          }
+        };
+        document.addEventListener('contentvisibilityautostatechange', onCvChange, { capture: true });
+
+        const onVisChange = () => syncRenderLoop();
+        document.addEventListener('visibilitychange', onVisChange);
+
+        let io = null;
+        if ('IntersectionObserver' in window) {
+          io = new IntersectionObserver(
+            (entries) => {
+              const entry = entries[0];
+              if (entry) {
+                isInView = entry.isIntersecting;
+                syncRenderLoop();
+              }
+            },
+            { rootMargin: '250px' }
+          );
+          io.observe(container);
+        }
+
+        renderer.render(scene, cam);
+        syncRenderLoop();
         const variantIdx = ((Math.abs(Number(initialVariantRef.current || 1)) - 1) % 3) + 1;
         loadGlb(`/models/via-coach-${variantIdx}.glb`);
 
@@ -507,7 +562,10 @@ export function StudioXRPanel({ busVariant = 1 }) {
         cleanupFn = () => {
           disposed = true;
           state.loadSerial++;
-          cancelAnimationFrame(state.frame);
+          if (state.frame) cancelAnimationFrame(state.frame);
+          io?.disconnect();
+          document.removeEventListener('contentvisibilityautostatechange', onCvChange, { capture: true });
+          document.removeEventListener('visibilitychange', onVisChange);
           ro.disconnect();
           controls.dispose();
           removeModel();
