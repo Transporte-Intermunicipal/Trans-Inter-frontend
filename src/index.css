@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
 @theme {
+  --color-sand-50: #f4f5f0;
+  --color-sand-100: #edf2e7;
+  --color-sand-200: #e3e7df;
+  --color-sand-300: #dce3d9;
   --color-via-bg: #f4f5f0;
   --color-via-ink: #172e2a;
   --color-via-muted: #72817a;
@@ -105,15 +109,11 @@
 }
 
 @keyframes via-hero-travel {
-  0%,
+  0% {
+    offset-distance: 18%;
+  }
   100% {
-    transform: translate(276px, 79px) rotate(-25deg);
-  }
-  45% {
-    transform: translate(365px, 54px) rotate(-20deg);
-  }
-  65% {
-    transform: translate(340px, 57px) rotate(-24deg);
+    offset-distance: 90%;
   }
 }
 
@@ -126,13 +126,60 @@
 }
 
 .via-hero-coach {
-  animation: via-hero-travel 11s ease-in-out infinite;
+  offset-path: path('M-10 225C110 30 235 270 390 85S550 120 590 0');
+  offset-rotate: auto;
+  offset-anchor: 0px 0px;
+  offset-distance: 58%;
+  animation: via-hero-travel 9.5s ease-in-out infinite alternate;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .via-page-enter,
   .via-hero-road,
   .via-hero-coach {
+    animation: none !important;
+  }
+  .via-hero-coach {
+    offset-distance: 62%;
+  }
+}
+
+@keyframes via-atlas-ring {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.85);
+  }
+}
+
+.via-atlas-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0.35;
+}
+
+.via-atlas-playing .via-atlas-pulse {
+  animation: via-atlas-ring 1.6s infinite ease-out;
+}
+
+.g30-bus-marker {
+  display: grid;
+  place-items: center;
+  border: 2px solid #f4e3a3;
+  background: #153e36;
+  color: #f6e0a2;
+  border-radius: 9px;
+  width: 30px;
+  height: 30px;
+  font-size: 16px;
+  box-shadow: 0 0 16px rgba(239, 182, 102, 0.65);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .via-atlas-playing .via-atlas-pulse {
     animation: none !important;
   }
 }
