@@ -13,7 +13,14 @@ import {
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, loading, sessionNotice, clearSessionNotice, clearError } = useAuth();
+  const {
+    login,
+    resendVerification,
+    loading,
+    sessionNotice,
+    clearSessionNotice,
+    clearError,
+  } = useAuth();
 
   const [correo, setCorreo] = useState('');
   const [password, setPassword] = useState('');
@@ -21,6 +28,8 @@ export function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState({ correo: '', password: '' });
   const [serverError, setServerError] = useState('');
   const [serverVariant, setServerVariant] = useState('error');
+  const [needsVerify, setNeedsVerify] = useState(false);
+  const [resendMsg, setResendMsg] = useState('');
 
   const correoRef = useRef(null);
   const passwordRef = useRef(null);
@@ -58,6 +67,8 @@ export function LoginPage() {
     event.preventDefault();
     setServerError('');
     setServerVariant('error');
+    setNeedsVerify(false);
+    setResendMsg('');
     clearSessionNotice();
 
     const cleanCorreo = normalizeEmail(correo);
@@ -93,6 +104,7 @@ export function LoginPage() {
         setServerError('Credenciales inválidas');
       } else if (err?.status === 403) {
         setServerVariant('warning');
+        setNeedsVerify(true);
         setServerError(
           err?.detail || 'Debes verificar tu correo electrónico antes de iniciar sesión.'
         );
@@ -100,6 +112,21 @@ export function LoginPage() {
         setServerVariant('error');
         setServerError(err?.detail || 'No fue posible iniciar sesión.');
       }
+    }
+  };
+
+  const handleQuickResend = async () => {
+    const cleanCorreo = normalizeEmail(correo);
+    if (!isValidEmail(cleanCorreo)) return;
+    try {
+      const res = await resendVerification(cleanCorreo);
+      setResendMsg(
+        res?.mensaje ||
+          'Si la cuenta existe y está pendiente de verificación, recibirás un nuevo enlace por correo.'
+      );
+    } catch (err) {
+      setServerVariant('error');
+      setServerError(err?.detail || 'No fue posible reenviar la verificación.');
     }
   };
 
@@ -111,6 +138,25 @@ export function LoginPage() {
     >
       {bannerNotice ? <FormAlert variant="info">{bannerNotice}</FormAlert> : null}
       {serverError ? <FormAlert variant={serverVariant}>{serverError}</FormAlert> : null}
+      {resendMsg ? <FormAlert variant="success">{resendMsg}</FormAlert> : null}
+      {needsVerify ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
+          <span>¿No recibiste el correo de confirmación?</span>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              disabled={loading || !isValidEmail(normalizeEmail(correo))}
+              onClick={handleQuickResend}
+              className="font-bold text-[#143c35] underline underline-offset-2 hover:text-[#245d4f] disabled:opacity-50"
+            >
+              Reenviar enlace ahora
+            </button>
+            <Link to="/verificar-correo" className="font-semibold text-amber-900 underline">
+              Abrir verificación
+            </Link>
+          </div>
+        </div>
+      ) : null}
 
       <form onSubmit={handleSubmit} method="POST" noValidate className="grid gap-4">
         <div className="grid gap-1.5">
