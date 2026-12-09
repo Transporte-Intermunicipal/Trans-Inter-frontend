@@ -1,8 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { ROLE_LABELS } from '../../utils/authValidation';
 import { BrandLogo } from '../common/BrandLogo';
+import { SidebarIcon } from './SidebarIcons';
+
+const SIDEBAR_COLLAPSE_KEY = 'via_sidebar_collapsed';
+
+function readInitialSidebarCollapsed() {
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
 
 function getInitials(nombre) {
   return String(nombre || 'U')
@@ -18,6 +29,7 @@ export function AppShell({ sectionTitle, title, subtitle, children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(readInitialSidebarCollapsed);
 
   const rol = user?.rol || 'pasajero';
   const isStaff = rol === 'administrador' || rol === 'operador';
@@ -26,24 +38,56 @@ export function AppShell({ sectionTitle, title, subtitle, children }) {
   const navItems = [
     ...(isStaff
       ? [
-          { to: '/panel', label: 'Centro de operaciones', end: true },
-          { to: '/panel/abordaje', label: 'Abordaje y despacho', end: true },
-          { to: '/panel/radar', label: 'Radar de flota', end: true },
+          { to: '/panel', label: 'Centro de operaciones', end: true, icon: 'panel' },
+          { to: '/panel/abordaje', label: 'Abordaje y despacho', end: true, icon: 'abordaje' },
+          { to: '/panel/radar', label: 'Radar de flota', end: true, icon: 'radar' },
         ]
       : []),
     ...(isAdmin
       ? [
-          { to: '/panel/flota', label: 'Flota y rutas', end: true },
-          { to: '/panel/admin', label: 'Finanzas y control', end: false },
+          { to: '/panel/flota', label: 'Flota y rutas', end: true, icon: 'flota' },
+          { to: '/panel/admin', label: 'Finanzas y control', end: false, icon: 'finanzas' },
         ]
       : []),
-    { to: '/viajes', label: 'Explorar viajes', end: false, state: { fromSidebar: true } },
-    { to: '/reservas/activa', label: 'Reserva activa', end: false },
-    { to: '/mis-compras', label: 'Mis compras', end: true },
-    { to: '/mis-tiquetes', label: 'Mis tiquetes', end: true },
-    { to: '/cuenta', label: 'Mi cuenta', end: true },
-    { to: '/cuenta/cambiar-password', label: 'Cambiar contraseña', end: true },
+    {
+      to: '/viajes',
+      label: 'Explorar viajes',
+      end: false,
+      state: { fromSidebar: true },
+      icon: 'explorar',
+    },
+    { to: '/reservas/activa', label: 'Reserva activa', end: false, icon: 'reserva' },
+    { to: '/mis-compras', label: 'Mis compras', end: true, icon: 'compras' },
+    { to: '/mis-tiquetes', label: 'Mis tiquetes', end: true, icon: 'tiquetes' },
+    { to: '/cuenta', label: 'Mi cuenta', end: true, icon: 'cuenta' },
+    {
+      to: '/cuenta/cambiar-password',
+      label: 'Cambiar contraseña',
+      end: true,
+      icon: 'password',
+    },
   ];
+
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen]);
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSE_KEY, String(next));
+      } catch {
+        // Ignora errores de almacenamiento en navegadores restringidos
+      }
+      return next;
+    });
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -52,7 +96,11 @@ export function AppShell({ sectionTitle, title, subtitle, children }) {
   };
 
   return (
-    <div className="min-h-svh bg-[#f4f5f0] text-[#172e2a] lg:grid lg:grid-cols-[248px_1fr]">
+    <div
+      className={`min-h-svh bg-[#f4f5f0] text-[#172e2a] lg:grid lg:transition-[grid-template-columns] lg:duration-200 motion-reduce:transition-none ${
+        collapsed ? 'lg:grid-cols-[78px_1fr]' : 'lg:grid-cols-[248px_1fr]'
+      }`}
+    >
       <a href="#main-content" className="visually-hidden">
         Saltar al contenido principal
       </a>
@@ -66,18 +114,29 @@ export function AppShell({ sectionTitle, title, subtitle, children }) {
       ) : null}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-30 flex w-[248px] flex-col gap-4 overflow-y-auto bg-[#112e29] px-4 py-5 text-[#e8f1e7] transition-transform lg:sticky lg:top-0 lg:h-svh lg:translate-x-0 ${
-          drawerOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
-        }`}
+        id="app-sidebar"
+        className={`fixed inset-y-0 left-0 z-30 flex w-[248px] flex-col gap-4 overflow-x-hidden overflow-y-auto bg-[#112e29] py-5 text-[#e8f1e7] transition-[transform,width,padding] duration-200 motion-reduce:transition-none lg:sticky lg:top-0 lg:h-svh lg:translate-x-0 ${
+          collapsed ? 'px-4 lg:w-[78px] lg:px-2.5' : 'px-4 lg:w-[248px]'
+        } ${drawerOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}
       >
-        <div className="shrink-0 px-2">
-          <Link to="/" onClick={() => setDrawerOpen(false)}>
-            <BrandLogo dark />
+        <div className={`shrink-0 ${collapsed ? 'px-2 lg:px-0' : 'px-2'}`}>
+          <Link
+            to="/"
+            onClick={() => setDrawerOpen(false)}
+            aria-label="VÍA · Trans-Inter — Inicio"
+            title={collapsed ? 'VÍA · Trans-Inter' : undefined}
+            className="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b8df79]"
+          >
+            <BrandLogo dark compact={collapsed} />
           </Link>
         </div>
 
         <nav aria-label="Navegación principal" className="grid shrink-0 gap-1">
-          <p className="px-3 py-1 text-[10px] font-bold tracking-[1.7px] text-[#91aa9e] uppercase">
+          <p
+            className={`px-3 py-1 text-[10px] font-bold tracking-[1.7px] text-[#91aa9e] uppercase ${
+              collapsed ? 'lg:sr-only' : ''
+            }`}
+          >
             {isStaff ? 'Operación' : 'Mi cuenta'}
           </p>
           {navItems.map((item) => (
@@ -86,46 +145,69 @@ export function AppShell({ sectionTitle, title, subtitle, children }) {
               to={item.to}
               state={item.state}
               end={item.end}
+              title={collapsed ? item.label : undefined}
               onClick={() => setDrawerOpen(false)}
               className={({ isActive }) =>
-                `flex min-h-[38px] items-center rounded-[10px] px-3.5 py-2 text-[13px] transition ${
+                `flex min-h-[40px] items-center gap-3 rounded-[10px] px-3.5 py-2 text-[13px] transition ${
+                  collapsed ? 'lg:justify-center lg:gap-0 lg:px-0' : ''
+                } ${
                   isActive
                     ? 'bg-[#d6edbb] font-bold text-[#16372d]'
                     : 'text-[#c1d3c8] hover:translate-x-0.5 hover:bg-[#24473e]'
                 }`
               }
             >
-              {item.label}
+              <SidebarIcon name={item.icon} />
+              <span className={collapsed ? 'lg:sr-only' : 'truncate'}>{item.label}</span>
             </NavLink>
           ))}
         </nav>
 
         <div className="mt-auto grid shrink-0 gap-2.5 pt-2">
-          <div className="rounded-[13px] border border-[#3c5a50] p-3.5 text-xs text-[#a9c0b4]">
-            <p className="mb-1 flex items-center gap-2 font-semibold text-[#e2eddb]">
+          <div
+            title={collapsed ? `Sesión activa · Rol: ${ROLE_LABELS[rol] || rol}` : undefined}
+            className={`rounded-[13px] border border-[#3c5a50] text-xs text-[#a9c0b4] ${
+              collapsed ? 'p-3.5 lg:flex lg:justify-center lg:p-2.5' : 'p-3.5'
+            }`}
+          >
+            <p
+              className={`flex items-center gap-2 font-semibold text-[#e2eddb] ${
+                collapsed ? 'mb-1 lg:mb-0' : 'mb-1'
+              }`}
+            >
               <span
-                className="inline-block h-2 w-2 rounded-full bg-[#b8df79] shadow-[0_0_0_4px_rgba(184,223,121,0.16)]"
+                className="inline-block h-2 w-2 shrink-0 rounded-full bg-[#b8df79] shadow-[0_0_0_4px_rgba(184,223,121,0.16)]"
                 aria-hidden="true"
               />
-              Sesión activa
+              <span className={collapsed ? 'lg:sr-only' : ''}>Sesión activa</span>
             </p>
-            Rol: {ROLE_LABELS[rol] || rol}
+            <span className={collapsed ? 'lg:sr-only' : ''}>
+              Rol: {ROLE_LABELS[rol] || rol}
+            </span>
           </div>
 
           <div className="grid gap-1.5">
             <Link
               to="/"
+              title={collapsed ? 'Portal público' : undefined}
               onClick={() => setDrawerOpen(false)}
-              className="flex min-h-[44px] items-center rounded-[10px] px-3.5 py-2 text-[13px] text-[#c1d3c8] transition hover:bg-[#24473e]"
+              className={`flex min-h-[44px] items-center gap-3 rounded-[10px] px-3.5 py-2 text-[13px] text-[#c1d3c8] transition hover:bg-[#24473e] ${
+                collapsed ? 'lg:justify-center lg:gap-0 lg:px-0' : ''
+              }`}
             >
-              Portal público
+              <SidebarIcon name="portal" />
+              <span className={collapsed ? 'lg:sr-only' : ''}>Portal público</span>
             </Link>
             <button
               type="button"
+              title={collapsed ? 'Cerrar sesión' : undefined}
               onClick={handleLogout}
-              className="flex min-h-[44px] w-full items-center rounded-[10px] px-3.5 py-2 text-left text-[13px] font-medium text-[#e8f1e7] transition hover:bg-[#24473e]"
+              className={`flex min-h-[44px] w-full items-center gap-3 rounded-[10px] px-3.5 py-2 text-left text-[13px] font-medium text-[#e8f1e7] transition hover:bg-[#24473e] ${
+                collapsed ? 'lg:justify-center lg:gap-0 lg:px-0' : ''
+              }`}
             >
-              Cerrar sesión
+              <SidebarIcon name="logout" />
+              <span className={collapsed ? 'lg:sr-only' : ''}>Cerrar sesión</span>
             </button>
           </div>
         </div>
@@ -138,6 +220,7 @@ export function AppShell({ sectionTitle, title, subtitle, children }) {
               type="button"
               onClick={() => setDrawerOpen((prev) => !prev)}
               aria-expanded={drawerOpen}
+              aria-controls="app-sidebar"
               aria-label="Abrir menú lateral"
               className="grid h-10 w-10 place-items-center rounded-[10px] border border-[#e3e7df] bg-white text-[#172e2a] lg:hidden"
             >
@@ -151,6 +234,17 @@ export function AppShell({ sectionTitle, title, subtitle, children }) {
               >
                 <path d="M4 6h16M4 12h16M4 18h16" strokeLinecap="round" />
               </svg>
+            </button>
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              aria-expanded={!collapsed}
+              aria-controls="app-sidebar"
+              aria-label={collapsed ? 'Expandir barra lateral' : 'Ocultar barra lateral'}
+              title={collapsed ? 'Expandir barra lateral' : 'Ocultar barra lateral (solo iconos)'}
+              className="hidden h-9 w-9 shrink-0 place-items-center rounded-[10px] border border-[#e3e7df] bg-white text-[#172e2a] transition hover:bg-[#edf2e7] lg:grid"
+            >
+              <SidebarIcon name={collapsed ? 'sidebarExpand' : 'sidebarCollapse'} />
             </button>
             <span>Espacio de {isStaff ? 'operaciones' : 'viajero'}</span>
             <span aria-hidden="true">/</span>
