@@ -119,7 +119,7 @@ export function ResetPasswordPage() {
         <>
           {!resetToken ? (
             <FormAlert variant="warning" title="Enlace incompleto o expirado">
-              No encontramos el token de recuperación en la dirección (#token=...). Solicita un nuevo enlace para continuar.
+              El enlace de recuperación está incompleto o ya expiró. Solicita un nuevo correo para continuar.
             </FormAlert>
           ) : null}
 

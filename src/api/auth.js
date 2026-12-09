@@ -92,3 +92,61 @@ export async function changePassword({ password_actual, password_nueva }) {
     handleUnauthorized: true,
   });
 }
+
+export async function refreshSession({ refresh_token }) {
+  return apiRequest('/auth/refresh', {
+    method: 'POST',
+    body: {
+      refresh_token: String(refresh_token ?? '').trim(),
+    },
+    auth: false,
+    allowRefresh: false,
+    handleUnauthorized: false,
+  });
+}
+
+export async function logoutSession({ refresh_token }) {
+  return apiRequest('/auth/logout', {
+    method: 'POST',
+    body: {
+      refresh_token: String(refresh_token ?? '').trim(),
+    },
+    auth: false,
+    allowRefresh: false,
+    handleUnauthorized: false,
+  });
+}
+
+export async function logoutAllSessions() {
+  return apiRequest('/auth/logout-all', {
+    method: 'POST',
+    auth: true,
+    allowRefresh: true,
+    handleUnauthorized: true,
+  });
+}
+
+export async function verifyEmail({ token }) {
+  return apiRequest('/auth/verify-email', {
+    method: 'POST',
+    body: {
+      token: String(token ?? '').trim(),
+    },
+    auth: false,
+    allowRefresh: false,
+    handleUnauthorized: false,
+    referrerPolicy: 'no-referrer',
+  });
+}
+
+export async function resendVerification({ correo }) {
+  return apiRequest('/auth/resend-verification', {
+    method: 'POST',
+    body: {
+      correo: normalizeEmail(correo),
+    },
+    auth: false,
+    allowRefresh: false,
+    handleUnauthorized: false,
+  });
+}

@@ -48,10 +48,44 @@ export function toBogotaDayISO(value = new Date()) {
   }).format(date);
 }
 
-export function addDaysBogotaISO(days = 0) {
-  const now = new Date();
-  now.setUTCDate(now.getUTCDate() + days);
-  return toBogotaDayISO(now);
+export function addDaysBogotaISO(baseOrDays = 0, maybeDays) {
+  let baseDate = new Date();
+  let delta = 0;
+  if (typeof maybeDays === 'number') {
+    baseDate = parseUtcDate(`${String(baseOrDays).slice(0, 10)}T12:00:00Z`) || new Date();
+    delta = maybeDays;
+  } else if (typeof baseOrDays === 'number') {
+    delta = baseOrDays;
+  }
+  baseDate.setUTCDate(baseDate.getUTCDate() + delta);
+  return toBogotaDayISO(baseDate);
+}
+
+export function toBogotaLocalInput(value) {
+  const date = parseUtcDate(value);
+  if (!date) return '';
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: BOGOTA_TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+    .formatToParts(date)
+    .reduce((acc, p) => {
+      acc[p.type] = p.value;
+      return acc;
+    }, {});
+  const hh = parts.hour === '24' ? '00' : parts.hour;
+  return `${parts.year}-${parts.month}-${parts.day}T${hh}:${parts.minute}`;
+}
+
+export function bogotaLocalInputToIso(localValue) {
+  const clean = String(localValue ?? '').trim();
+  if (!clean) return '';
+  return clean.length === 16 ? `${clean}:00-05:00` : `${clean}-05:00`;
 }
 
 export function formatDurationMinutes(minutes) {

@@ -3,11 +3,15 @@ const API_BASE_URL = String(
 ).replace(/\/+$/, '');
 
 let tokenProvider = () => null;
+let refreshHandler = null;
 let unauthorizedHandler = null;
 
-export function configureApiAuth({ getToken, onUnauthorized }) {
+export function configureApiAuth({ getToken, onRefresh, onUnauthorized }) {
   if (typeof getToken === 'function') {
     tokenProvider = getToken;
+  }
+  if (typeof onRefresh === 'function') {
+    refreshHandler = onRefresh;
   }
   if (typeof onUnauthorized === 'function') {
     unauthorizedHandler = onUnauthorized;
@@ -79,6 +83,8 @@ export async function apiRequest(path, options = {}) {
     headers = {},
     auth = true,
     handleUnauthorized = true,
+    allowRefresh = true,
+    _retried = false,
     referrerPolicy,
     signal,
   } = options;
@@ -130,6 +136,23 @@ export async function apiRequest(path, options = {}) {
       detalles: payload?.detalles ?? null,
     });
 
+    if (
+      response.status === 401 &&
+      auth &&
+      allowRefresh &&
+      !_retried &&
+      typeof refreshHandler === 'function'
+    ) {
+      const nextToken = await refreshHandler().catch(() => null);
+      if (nextToken) {
+        return apiRequest(path, {
+          ...options,
+          headers,
+          _retried: true,
+        });
+      }
+    }
+
     if (response.status === 401 && handleUnauthorized && typeof unauthorizedHandler === 'function') {
       unauthorizedHandler();
     }
@@ -138,4 +161,54 @@ export async function apiRequest(path, options = {}) {
   }
 
   return payload;
+}
+
+export async function apiBlobRequest(path, options = {}) {
+  const { auth = true, allowRefresh = true, _retried = false, signal } = options;
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  const url = `${API_BASE_URL}${cleanPath}`;
+
+  const requestHeaders = new Headers();
+  if (auth) {
+    const token = tokenProvider();
+    if (token) {
+      requestHeaders.set('Authorization', `Bearer ${token}`);
+    }
+  }
+
+  let response;
+  try {
+    response = await fetch(url, { method: 'GET', headers: requestHeaders, signal });
+  } catch {
+    throw new ApiError({
+      status: 0,
+      codigo: 'NETWORK_ERROR',
+      detail: 'No fue posible conectar con el servidor.',
+    });
+  }
+
+  if (
+    response.status === 401 &&
+    auth &&
+    allowRefresh &&
+    !_retried &&
+    typeof refreshHandler === 'function'
+  ) {
+    const nextToken = await refreshHandler().catch(() => null);
+    if (nextToken) {
+      return apiBlobRequest(path, { ...options, _retried: true });
+    }
+  }
+
+  if (!response.ok) {
+    const payload = await parseBody(response);
+    throw new ApiError({
+      status: response.status,
+      detail:
+        formatValidationDetail(payload?.detail) || `Error al descargar archivo (${response.status})`,
+      codigo: payload?.codigo ?? null,
+    });
+  }
+
+  return response.blob();
 }

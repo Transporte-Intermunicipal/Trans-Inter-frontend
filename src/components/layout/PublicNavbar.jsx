@@ -1,6 +1,16 @@
 import { Link } from 'react-router-dom';
+import logoImg from '../../assets/img/logo_bar.png';
 import { useAuthStore } from '../../store/authStore';
 import { ROLE_LABELS } from '../../utils/authValidation';
+
+function getInitials(nombre) {
+  return String(nombre || 'U')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('');
+}
 
 export function PublicNavbar({ currentPath = '/', dark = true }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -21,15 +31,20 @@ export function PublicNavbar({ currentPath = '/', dark = true }) {
           to="/"
           className="inline-flex items-center gap-2.5 text-sm font-bold tracking-wide"
         >
-          <span
+          <img
+            src={logoImg}
+            alt=""
+            width="36"
+            height="36"
+            decoding="async"
+            fetchPriority="high"
+            aria-hidden="true"
             className={
               dark
-                ? 'flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-400/15 text-emerald-300 ring-1 ring-emerald-400/30'
-                : 'flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-800 text-white'
+                ? 'h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-emerald-400/35 shadow-xs'
+                : 'h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-emerald-800/20 shadow-xs'
             }
-          >
-            V
-          </span>
+          />
           <span className="font-serif text-lg tracking-tight">VÍA</span>
           <span
             className={
@@ -65,27 +80,41 @@ export function PublicNavbar({ currentPath = '/', dark = true }) {
           >
             Explorar viajes
           </Link>
-          {currentPath === '/' && (
-            <>
-              <a
-                href="#via-routes"
-                className="text-emerald-100/80 transition hover:text-white"
-              >
-                Rutas y mapa
-              </a>
-              <a
-                href="#via-story"
-                className="text-emerald-100/80 transition hover:text-white"
-              >
-                Experiencia
-              </a>
-            </>
-          )}
+          <Link
+            to="/#via-routes"
+            className={
+              dark
+                ? 'text-emerald-100/80 transition hover:text-white'
+                : 'text-slate-600 transition hover:text-emerald-900'
+            }
+          >
+            Rutas y mapa
+          </Link>
+          <Link
+            to="/#via-story"
+            className={
+              dark
+                ? 'text-emerald-100/80 transition hover:text-white'
+                : 'text-slate-600 transition hover:text-emerald-900'
+            }
+          >
+            Experiencia
+          </Link>
         </nav>
 
         <div className="flex flex-wrap items-center justify-end gap-2">
           {isAuthenticated ? (
             <>
+              <Link
+                to="/mis-tiquetes"
+                className={
+                  dark
+                    ? 'hidden rounded-lg px-3 py-1.5 text-xs font-semibold text-emerald-100 transition hover:bg-white/10 sm:inline-block'
+                    : 'hidden rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-sand-100 sm:inline-block'
+                }
+              >
+                Mis tiquetes
+              </Link>
               {isStaff && (
                 <Link
                   to="/panel"
@@ -100,14 +129,30 @@ export function PublicNavbar({ currentPath = '/', dark = true }) {
               )}
               <Link
                 to="/cuenta"
+                aria-label={`Mi cuenta: ${user?.nombre || 'Usuario'}`}
                 className={
                   dark
-                    ? 'rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-emerald-950 shadow-sm transition hover:bg-sand-100'
-                    : 'rounded-lg bg-emerald-800 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-900'
+                    ? 'inline-flex items-center gap-3 rounded-full py-1 pl-1 pr-2 transition hover:bg-white/10'
+                    : 'inline-flex items-center gap-3 rounded-full py-1 pl-1 pr-2 transition hover:bg-sand-100'
                 }
               >
-                Mi cuenta
-                <span className="sr-only"> ({ROLE_LABELS[user?.rol] || user?.rol})</span>
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#d9e5d4] text-xs font-extrabold text-[#143c35]">
+                  {getInitials(user?.nombre)}
+                </div>
+                <div className="hidden text-right leading-tight sm:block">
+                  <p className={dark ? 'text-xs font-bold text-white' : 'text-xs font-bold text-[#172e2a]'}>
+                    {user?.nombre}
+                  </p>
+                  <p
+                    className={
+                      dark
+                        ? 'text-[11px] font-medium tracking-wide text-emerald-200/80 uppercase'
+                        : 'text-[11px] text-[#72817a] uppercase'
+                    }
+                  >
+                    {ROLE_LABELS[user?.rol] || user?.rol || 'Usuario'}
+                  </p>
+                </div>
               </Link>
               <button
                 type="button"

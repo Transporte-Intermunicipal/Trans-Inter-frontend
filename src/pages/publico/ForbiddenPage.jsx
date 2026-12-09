@@ -10,7 +10,7 @@ export function ForbiddenPage({ requiredRoles = [] }) {
   const content = (
     <div className="mx-auto max-w-lg rounded-[18px] border border-[#e7c4be] bg-white p-7 text-center">
       <span className="inline-flex rounded-md bg-[#f8e6e2] px-2.5 py-1 text-xs font-bold text-[#a64740]">
-        HTTP 403 · Acceso denegado
+        Acceso restringido
       </span>
       <h1 className="mt-3 text-2xl font-bold tracking-[-0.5px] text-[#172e2a]">
         No tienes permisos para ver esta sección
